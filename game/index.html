@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <!-- MAZEBOUND: The Shifting Atlas — a complete dual-phase maze game.
-     4 worlds, 24 campaign mazes, 7 modes (campaign/endless/trials/daily/
-     puzzle/survival/custom), 20 mechanisms, flagship Material/Echo phase
+     8 worlds, 48 campaign mazes, 7 modes (campaign/endless/trials/daily/
+     puzzle/survival/custom), 24 mechanisms, flagship Material/Echo phase
      shift that really changes walls and roads, fog-of-war map that fills
-     in per realm, per-run timer/steps/score, 12 guardians with ten-state
-     AI, 12 appearances, 24 talents, 12 items, 40 relics, 30 achievements,
+     in per realm, per-run timer/steps/score, 24 guardians with ten-state
+     AI, 12 appearances, 24 talents, 18 items, 72 relics, 40 achievements,
      quests, story tablets, workshop, statistics and local records.
      Six maze algorithms; every maze proven solvable by a state-space
      validator before entry (1,000-seed test, zero failures).
@@ -15,7 +15,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MAZEBOUND: The Shifting Atlas</title>
-<meta name="description" content="A complete dual-phase maze adventure: four worlds, 24 levels, seven modes, guardians, relics and the Eternal Door.">
+<meta name="description" content="A complete dual-phase maze adventure: eight worlds, 48 levels, seven modes, guardians, relics and the Eternal Door.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l9 10-9 10L3 12z' fill='%23090E16' stroke='%23CDA66B' stroke-width='1.6'/%3E%3Cpath d='M12 6v12M6 12h12' stroke='%2358D6D0' stroke-width='1.6'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -41,7 +41,7 @@
       <path d="M20 6 L34 20 L20 34 L6 20 Z" fill="none" stroke="#E8C98A" stroke-width="1.8"/>
       <path d="M20 12 V28 M12 20 H28" stroke="#58D6D0" stroke-width="1.8"/></svg>
     </span>
-    <span class="brand-text"><strong>MAZEBOUND</strong><small>The Shifting Atlas · Season of Four Worlds</small></span>
+    <span class="brand-text"><strong>MAZEBOUND</strong><small>The Shifting Atlas · Season of Eight Worlds</small></span>
   </button>
   <div class="top-profile">
     <button class="avatar-btn" data-action="nav" data-screen="character" title="Character profile">
@@ -53,6 +53,7 @@
       <span class="xp-bar"><span id="xp-fill"></span></span>
     </button>
   </div>
+  <div class="top-icons" id="top-icons" aria-hidden="true"></div>
   <div class="top-resources" role="group" aria-label="Resources">
     <button class="resource" data-action="resource" data-kind="shards" title="Atlas Shards — how to earn and use">
       <span data-icon="atlas"></span><span class="res-label">Shards</span><strong id="res-shards">0</strong>
@@ -83,6 +84,7 @@
 <div id="tooltip" role="tooltip" hidden></div>
 
 <script src="js/data.js"></script>
+<script src="js/expansion.js"></script>
 <script src="js/maze.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/render.js"></script>
