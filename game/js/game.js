@@ -88,7 +88,7 @@ MB.skinUnlocked = function (save, skin) {
   if (how.startsWith('secrets:')) return save.stats.secretsFound >= +how.slice(8);
   if (how.startsWith('stars:')) return MB.totalStars(save) >= +how.slice(6);
   if (how.startsWith('phase:')) return save.stats.phaseShifts >= +how.slice(6);
-  if (how === 'eternal') return Object.keys(save.relics).length >= 40 &&
+  if (how === 'eternal') return Object.keys(save.relics).length >= MB.RELICS.length &&
     MB.LEVELS.every(l => save.levels[l.id] && save.levels[l.id].stars > 0);
   return false;
 };
@@ -106,6 +106,9 @@ MB.metricValue = function (save, metric) {
   const map = { escapes: s.escapes, levelsDone: levelsDone, stars: MB.totalStars(save),
     worldVerdant: worldDone('verdant'), worldClockwork: worldDone('clockwork'),
     worldShadow: worldDone('shadow'), worldNexus: worldDone('nexus'),
+    worldFrost: worldDone('frost'), worldEmber: worldDone('ember'),
+    worldAstral: worldDone('astral'), worldAbyssal: worldDone('abyssal'),
+    shards: save.resources.shards || 0,
     bestExplore: s.bestExplore, secretsFound: s.secretsFound, totalSteps: s.totalSteps,
     totalExplored: s.totalExplored, phaseShifts: s.phaseShifts, gatesOpened: s.gatesOpened,
     runesLit: s.runesLit, portalsUsed: s.portalsUsed, bestEndless: s.bestEndless,
@@ -425,13 +428,19 @@ MB.updateFog = function (run) {
 MB.liveState = function (run) {
   return { phase: run.phase, keys: run.keysHeld, doorsOpen: run.doorsOpen,
     gatesOpen: run.gatesOpen, secretsOpen: run.secretsOpen,
-    bridgesOn: run.bridgesOn, broken: run.broken, exitOpen: run.exitOpen() };
+    bridgesOn: run.bridgesOn, broken: run.broken, exitOpen: run.exitOpen(),
+    waterHigh: !!run.waterHigh, cloak: run.cloakUntil > run.time };
 };
 MB.canEnter = function (run, x, y, fromX, fromY) {
   const maze = run.maze, T = MB.TILE;
   if (x < 0 || y < 0 || x >= maze.w || y >= maze.h) return false;
   if (run.collapsed.has(x + ',' + y)) return false;
   const t = maze.grid[y][x]; const meta = maze.meta[x + ',' + y] || {};
+  if (t === T.ROTATE) {
+    if (run.freezeUntil > run.time) return true;
+    const cyc = ((run.steps + (meta.offset || 0)) % (meta.period || 8)) / (meta.period || 8);
+    return cyc < 0.5;
+  }
   if (t === T.DYNAMIC || t === T.PLANT) {
     if (run.freezeUntil > run.time) return true;
     const cyc = ((run.steps + (meta.offset || 0)) % (meta.period || 6)) / (meta.period || 6);
@@ -449,6 +458,26 @@ MB.tryMove = function (run, dx, dy) {
   const p = run.player;
   p.dir = [dx, dy];
   const nx = p.x + dx, ny = p.y + dy;
+  if (run.maze.grid[ny] && run.maze.grid[ny][nx] === MB.TILE.PUSH) {
+    const bx = nx + dx, by = ny + dy;
+    const bt = run.maze.grid[by] && run.maze.grid[by][bx];
+    if (bt === MB.TILE.FLOOR || bt === MB.TILE.PLATE || bt === MB.TILE.ICE) {
+      run.maze.grid[by][bx] = MB.TILE.PUSH;
+      run.maze.meta[bx + ',' + by] = { type: MB.TILE.PUSH };
+      run.maze.grid[ny][nx] = MB.TILE.FLOOR;
+      delete run.maze.meta[nx + ',' + ny];
+      MB.Audio.sfx('plate');
+      MB.logEvent(run, 'You pushed the seed-block.');
+      if (bt === MB.TILE.PLATE) {
+        run.platesLit.add(bx + ',' + by);
+        MB.logEvent(run, 'The block holds the pressure plate down.');
+      }
+    } else {
+      run.bumps++; MB.Audio.sfx('bump');
+      if (MB.UI) MB.UI.bumpFeedback(nx, ny);
+      return false;
+    }
+  }
   if (!MB.canEnter(run, nx, ny, p.x, p.y)) {
     run.bumps++;
     MB.Audio.sfx('bump');
@@ -467,6 +496,20 @@ MB.tryMove = function (run, dx, dy) {
     MB.logEvent(run, 'The fragile floor shattered behind you.');
   }
   MB.onEnterTile(run, nx, ny);
+  // ice slide: keep sliding while on ice and the way is open
+  let guard = 0;
+  while (run.maze.grid[p.y][p.x] === MB.TILE.ICE && !(run.iceBootsUntil > run.time) &&
+         guard++ < 40 && !run.finished) {
+    const sx = p.x + dx, sy = p.y + dy;
+    if (!MB.canEnter(run, sx, sy, p.x, p.y)) break;
+    if (run.maze.grid[sy][sx] === MB.TILE.PUSH) break;
+    p.x = sx; p.y = sy; run.steps++;
+    MB.G.save.stats.totalSteps++;
+    run.route.push([sx, sy]);
+    MB.Audio.sfx('scan');
+    MB.Particles.spawn(sx + 0.5, sy + 0.5, 3, '#BFE6FF', 0.8, 0.5, 2);
+    MB.onEnterTile(run, sx, sy);
+  }
   MB.updateFog(run);
   MB.updateObjective(run);
   MB.checkPuzzleLimits(run);
@@ -614,7 +657,9 @@ MB.openChest = function (run, x, y) {
   const rng = MB.makeRng(run.cfg.seed + ':chest:' + k);
   const meta = run.maze.meta[k] || {};
   const gold = Math.round((meta.rich ? 70 : 34) * (0.8 + rng() * 0.7) *
-    (1 + 0.2 * MB.talentRank(save, 'Goldnose')) * (run.boons.indexOf('boon-luck') >= 0 ? 1.5 : 1));
+    (1 + 0.2 * MB.talentRank(save, 'Goldnose')) * (run.boons.indexOf('boon-luck') >= 0 ? 1.5 : 1) *
+    (run.luckNext ? 2 : 1));
+  if (run.luckNext) { run.luckNext = false; MB.logEvent(run, 'Lucky Charm doubled the chest gold.'); }
   run.gold += gold; save.stats.goldEarned += gold;
   let extra = '';
   if (rng() < 0.4) { run.crystals += 1; extra = ' and an echo crystal'; }
@@ -656,7 +701,10 @@ MB.interact = function (run) {
     const t = maze.grid[y][x]; const meta = maze.meta[x + ',' + y] || {};
     if (t === T.LEVER) {
       const link = meta.link;
-      if (meta.bridge) {
+      if (meta.water) {
+        run.waterHigh = !run.waterHigh;
+        MB.logEvent(run, run.waterHigh ? 'The flood rose — deep channels shifted.' : 'The flood fell — shallow paths returned.');
+      } else if (meta.bridge) {
         if (run.bridgesOn.has(link)) run.bridgesOn.delete(link); else run.bridgesOn.add(link);
       } else {
         if (run.gatesOpen.has(link)) run.gatesOpen.delete(link); else run.gatesOpen.add(link);
@@ -811,6 +859,49 @@ MB.useItem = function (run, itemId) {
       MB.doScan(run, true); run.phaseCooldown = 0;
       MB.Particles.spawn(p.x + 0.5, p.y + 0.5, 30, '#FFE9B0', 2.6, 1.1, 3.4);
       break;
+    case 'bridge': {
+      const tx = p.x + p.dir[0], ty = p.y + p.dir[1];
+      if (run.maze.grid[ty] && (run.maze.grid[ty][tx] === MB.TILE.WALL || run.maze.grid[ty][tx] === MB.TILE.VOID)) {
+        run.maze.grid[ty][tx] = MB.TILE.BRIDGE;
+        run.maze.meta[tx + ',' + ty] = { type: MB.TILE.BRIDGE, link: 'rune-bridge', alwaysOn: true };
+        run.bridgesOn.add('rune-bridge');
+        MB.Particles.spawn(tx + 0.5, ty + 0.5, 20, '#58D6D0', 1.8, 0.9, 3);
+        MB.logEvent(run, 'Bridge Rune opened a crossing.');
+      } else used = false;
+      break;
+    }
+    case 'luck':
+      run.luckNext = true;
+      MB.logEvent(run, 'Lucky Charm glows — the next chest pays double.');
+      break;
+    case 'iceboots':
+      run.iceBootsUntil = run.time + 45;
+      MB.logEvent(run, 'Frost Boots grip the ice for 45s.');
+      break;
+    case 'cloak':
+      run.cloakUntil = run.time + 45;
+      MB.logEvent(run, 'Ember Cloak lets you wade deep water for 45s.');
+      break;
+    case 'beacon': {
+      let best = null;
+      Object.keys(run.maze.meta).forEach(k => {
+        if (run.maze.meta[k].type === MB.TILE.PORTAL && run.explored[run.phase].has(k)) best = k;
+      });
+      if (best) {
+        const [bx, by] = best.split(',').map(Number);
+        p.x = bx; p.y = by; p.px = bx; p.py = by;
+        MB.updateFog(run); MB.Audio.sfx('portal');
+        MB.logEvent(run, 'Portal Beacon pulled you to a discovered portal.');
+      } else used = false;
+      break;
+    }
+    case 'thread': {
+      const other = run.explored[1 - run.phase];
+      other.forEach(k => run.explored[run.phase].add(k));
+      MB.Audio.sfx('scan');
+      MB.logEvent(run, 'Echo Thread wove the other realm\'s map into yours.');
+      break;
+    }
     default: used = false;
   }
   if (!used) {
@@ -1180,8 +1271,8 @@ MB.finishRun = function (run, won, reason) {
         bestScore: Math.max(prev.bestScore || 0, result.score)
       };
       if (lv.index === 5 && firstClear) {
-        save.resources.shards = Math.min(4, (save.resources.shards || 0) + 1);
-        result.unlocks.push('Atlas Shard recovered (' + save.resources.shards + '/4)');
+        save.resources.shards = Math.min(MB.WORLDS.length, (save.resources.shards || 0) + 1);
+        result.unlocks.push('Atlas Shard recovered (' + save.resources.shards + '/' + MB.WORLDS.length + ')');
         const nextWorld = MB.WORLDS[MB.WORLDS.findIndex(w => w.id === lv.world) + 1];
         if (nextWorld) result.unlocks.push(nextWorld.name + ' unlocked');
         if (lv.world === 'nexus') result.ending = true;

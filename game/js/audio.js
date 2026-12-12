@@ -1,5 +1,5 @@
-/* MAZEBOUND — procedural Web Audio: 36 synthesized SFX + 8 music themes
-   (4 worlds, lobby, echo realm, boss, ending). No audio files, no network.
+/* MAZEBOUND — procedural Web Audio: 36 synthesized SFX + 12 music themes
+   (8 worlds, lobby, echo realm, boss, ending). No audio files, no network.
    Audio starts only after a real user gesture (autoplay policy). */
 'use strict';
 MB.Audio = (function () {
@@ -12,6 +12,10 @@ MB.Audio = (function () {
     verdant:   { scale:[196,246.9,293.7,392,440],  tempo:560, wave:'triangle', bass:98 },
     clockwork: { scale:[174.6,220,261.6,349.2,392],tempo:380, wave:'square',   bass:87.3 },
     shadow:    { scale:[164.8,196,246.9,329.6,392],tempo:640, wave:'sine',     bass:82.4 },
+    frost:     { scale:[261.6,329.6,392,523.3,587.3],tempo:620, wave:'sine',   bass:130.8 },
+    ember:     { scale:[185,220,277.2,370,440],  tempo:420, wave:'sawtooth', bass:92.5 },
+    astral:    { scale:[293.7,370,440,587.3,740],tempo:580, wave:'sine',     bass:146.8 },
+    abyssal:   { scale:[174.6,233.1,261.6,349.2,466.2],tempo:660, wave:'triangle', bass:87.3 },
     nexus:     { scale:[220,277.2,329.6,440,554.4],tempo:460, wave:'triangle', bass:110 },
     echo:      { scale:[233.1,311.1,466.2,622.3],  tempo:700, wave:'sine',     bass:116.5 },
     boss:      { scale:[146.8,174.6,220,293.7,349.2],tempo:300, wave:'sawtooth', bass:73.4 },
@@ -115,7 +119,15 @@ MB.Audio = (function () {
     if (rng() < 0.82) {
       const note = th.scale[Math.floor(rng() * th.scale.length)] * (rng() < 0.22 ? 2 : 1);
       tone(note, th.tempo / 1000 * 1.7, th.wave, 0.055, musicGain);
+      // harmony third + sparkle arp layer
+      tone(note * 1.25, th.tempo / 1000 * 1.4, 'sine', 0.022, musicGain, null, 0.02);
+      if (bar % 2 === 1) tone(note * 2, 0.22, 'sine', 0.016, ambGain, null, th.tempo / 2000);
     }
+    if (bar === 2 || bar === 6) tone(th.bass * 2, th.tempo / 1000 * 1.8, 'triangle', 0.035, musicGain);
+    if (currentTheme === 'frost' && rng() < 0.4) tone(1568, 0.4, 'sine', 0.014, ambGain);
+    if (currentTheme === 'ember' && bar % 2 === 0) noise(0.08, 0.018, 500);
+    if (currentTheme === 'astral' && rng() < 0.35) tone(th.scale[4] * 2, 0.7, 'sine', 0.02, ambGain);
+    if (currentTheme === 'abyssal' && bar === 0) noise(0.9, 0.03, 320);
     if (currentTheme === 'clockwork' && bar % 2 === 0) noise(0.03, 0.02, 3000);
     if ((currentTheme === 'verdant' || currentTheme === 'shadow') && rng() < 0.3)
       tone(th.scale[th.scale.length - 1] * 2, 0.5, 'sine', 0.025, ambGain);

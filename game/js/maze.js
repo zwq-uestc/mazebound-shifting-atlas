@@ -5,7 +5,7 @@
 MB.TILE = { WALL:0, FLOOR:1, PHASE_WALL:2, PHASE_ROAD:3, DOOR:4, PLATE:5, LEVER:6, RUNE:7,
   SECRET:8, PORTAL:9, ONEWAY:10, DYNAMIC:11, TIMED:12, FRAGILE:13, TRAP:14, BRIDGE:15,
   PLANT:16, RESTORE:17, EXIT:18, CHEST:19, ALTAR:20, CHECKPOINT:21, TABLET:22, VOID:23,
-  GATE:24, START:25, COIN:26, SUPPLY:27, FRAGMENT:28 };
+  GATE:24, START:25, COIN:26, SUPPLY:27, FRAGMENT:28, ICE:29, PUSH:30, WATER:31, ROTATE:32 };
 MB.ALGORITHMS = [
   { id:'backtracker', name:'Recursive Backtracking', desc:'Long winding corridors, deep dead ends.' },
   { id:'prim', name:'Randomized Prim', desc:'Many short branches, bushy and dense.' },
@@ -164,6 +164,8 @@ MB.tilePassable = function (maze, x, y, fromX, fromY, st) {
     case T.GATE: return !!(st.gatesOpen && st.gatesOpen.has(meta.link));
     case T.BRIDGE: return !st.bridgesOn || st.bridgesOn.has(meta.link) || meta.alwaysOn;
     case T.EXIT: return !!st.exitOpen;
+    case T.PUSH: return !!st.pushPass;
+    case T.WATER: return !!st.cloak || ((meta.level || 0) ^ (st.waterHigh ? 1 : 0)) === 0;
     case T.ONEWAY: {
       if (fromX == null) return true;
       const dx = x - fromX, dy = y - fromY;
@@ -203,6 +205,7 @@ MB.validateMaze = function (maze) {
       case T.GATE: return resources.gates.has(meta.link);
       case T.BRIDGE: return true; // its lever is placed on reachable floor by construction
       case T.EXIT: return exitOpen;
+      case T.PUSH: return false; // blocks sit off-solution; never required
       case T.ONEWAY: {
         const dx = x - fromX, dy = y - fromY;
         const cur = maze.meta[fromX + ',' + fromY] || {};
@@ -471,6 +474,35 @@ function buildMazeOnce(config, attempt) {
     setMeta(p[0], p[1], { type: T.ONEWAY, dir: dirs[rng.int(dirs.length)] });
     used.add(p.join(','));
   }
+  // --- restored mechanisms: ice, pushable blocks, water, rotating chambers ---
+  for (let i = 0; i < (f.ice || 0) * 4; i++) {
+    const p = takeFloor(false, 3); if (!p) break;
+    grid[p[1]][p[0]] = T.ICE; setMeta(p[0], p[1], { type: T.ICE });
+  }
+  for (let i = 0; i < (f.push || 0); i++) {
+    const p = floors.find(q => !used.has(q.join(',')) && !onSolution.has(q.join(',')) &&
+      grid[q[1]][q[0]] === T.FLOOR);
+    if (!p) break;
+    grid[p[1]][p[0]] = T.PUSH; setMeta(p[0], p[1], { type: T.PUSH });
+    used.add(p.join(','));
+  }
+  for (let i = 0; i < (f.water || 0) * 3; i++) {
+    const p = floors.find(q => !used.has(q.join(',')) && !onSolution.has(q.join(',')) &&
+      grid[q[1]][q[0]] === T.FLOOR);
+    if (!p) break;
+    grid[p[1]][p[0]] = T.WATER;
+    setMeta(p[0], p[1], { type: T.WATER, level: i % 2 });
+    used.add(p.join(','));
+  }
+  if (f.water) {
+    const lever = takeFloor(false, 3);
+    if (lever) {
+      grid[lever[1]][lever[0]] = T.LEVER;
+      setMeta(lever[0], lever[1], { type: T.LEVER, link: 'water-level', water: true });
+    }
+  }
+  for (let i = 0; i < (f.rotate || 0) * 2; i++)
+    wallShortcut(T.ROTATE, { period: 8, offset: rng.int(8) });
   // --- fragile floors + traps ---
   for (let i = 0; i < Math.min(6, 2 + (f.traps || 0)); i++) {
     const p = floors.find(q => !used.has(q.join(',')) && !onSolution.has(q.join(',')) && grid[q[1]][q[0]] === T.FLOOR);
