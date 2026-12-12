@@ -15,33 +15,37 @@ network requests. All artwork and audio are generated procedurally in the browse
 ## The game
 
 You are the Pathfinder, walking the ever-shifting Atlas of a lost civilization.
-Four worlds guard the Eternal Door, and every corridor exists in two realms:
+Eight worlds guard the Eternal Door, and every corridor exists in two realms:
 the **Material Realm** and the **Echo Realm**. Phase Shift (Space) swaps realms —
 phase walls open, phase roads vanish, hidden runes light up — and the map fills
 in separately for each realm as you explore.
 
-- **Campaign**: 24 seeded, validator-proven mazes across The Verdant Ruins,
-  The Clockwork Citadel, The Shadow Archive and The Infinite Nexus — each with
+- **Campaign**: 48 seeded, validator-proven mazes across eight worlds — Verdant
+  Ruins, Clockwork Citadel, Frostbound Vault, Ember Depths, Shadow Archive,
+  Astral Observatory, Abyssal Garden and the Infinite Nexus — each with
   objectives, optional challenges, 3-star ratings and a boss mechanism finale.
 - **Seven modes**: Campaign, Endless Labyrinth (boons + guardian floors),
   Time Trials (medals + ghost route), Daily Expedition (offline date seed),
   Puzzle Vault (8 logic rules), Survival (collapsing maze), Custom Maze
   (16 parameters, 6 generation algorithms).
-- **20 mechanisms**: sigil keys & gates, pressure plates, levers, rune nodes
+- **24 mechanisms**: sigil keys & gates, pressure plates, levers, rune nodes
   (including ordered sequences), secret walls, phase walls/roads, portal pairs,
   one-way folds, dynamic walls, timed gates, fragile floors, cycle traps,
-  energy bridges, growing plant walls, sanctuaries and the sealed final exit.
-- **Guardians & critters**: 12 enemies with a ten-state behaviour model
+  energy bridges, growing plant walls, sanctuaries, sliding ice floors,
+  pushable seed-blocks, rising/draining water levels, rotating chambers and
+  the sealed final exit.
+- **Guardians & critters**: 24 enemies with a ten-state behaviour model
   (patrol, observe, alert, chase, search, return, mechanism-stunned…) and
-  10 harmless critters to discover for the codex.
+  16 harmless critters to discover for the codex.
 - **Growth & collection**: 12 appearances, 24 talents in 3 branches,
-  12 craftable items, 40 relics, 30 achievements, rotating quests,
-  12 story tablets, 6 Observatory keepers, workshop, statistics and local records.
+  18 craftable items, 72 relics, 40 achievements, rotating quests,
+  24 story tablets, 6 Observatory keepers + 8 world keepers, workshop, statistics and local records.
 - **Rich lobby & HUD**: interactive world atlas, live minimap with fog that
   reveals as you explore, per-run timer/steps/score, objectives, mechanism
   state, backpack, expedition log and ability bar.
-- **Audio**: 36 synthesized sound effects and 8 procedural music themes
-  (4 worlds, lobby, echo realm, boss, ending), with full volume controls.
+- **Audio**: 36 synthesized sound effects and 12 procedural music themes
+  (8 worlds, lobby, echo realm, boss, ending) with harmony/arp/ambience layers
+  and full volume controls.
 
 Every generated maze is proven solvable before you enter: a resource-closure
 validator expands the state space (position × phase × keys × gates × runes)
@@ -60,8 +64,9 @@ A 1,000-seed automated test across all six algorithms passes with zero failures.
 
 - `game/index.html` — page shell (top bar, navigation, screens)
 - `game/css/style.css` — Ancient Arcane Cartography × Clockwork Fantasy UI
-- `game/js/data.js` — all content data (worlds, levels, skins, talents, items,
-  relics, achievements, quests, stories, enemies, NPCs, help)
+- `game/js/data.js` + `game/js/expansion.js` — all content data (8 worlds,
+  48 levels, skins, talents, items, relics, achievements, quests, stories,
+  enemies, critters, keepers, help)
 - `game/js/maze.js` — seeded RNG, six maze algorithms, mechanism placement,
   solvability validator, route finding
 - `game/js/audio.js` — procedural Web Audio SFX + music themes
